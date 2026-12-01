@@ -117,6 +117,7 @@ export async function applyPendingGiftCardEdit() {
     titleEn:         form.titleEn || null,
     originalAmount:  form.originalAmount,
     remainingAmount: form.remainingAmount,
+    isNonMonetary:   form.isNonMonetary,
     currency:        form.currency,
     stores:          form.stores,
     isSingleStore:   form.isSingleStore,
@@ -179,6 +180,11 @@ function _renderForm(card) {
     : [{ he: '', en: '' }];
   const currency  = card ? (card.currency || 'ILS') : (getSetting('defaultCurrency') || 'ILS');
   const isSingle  = card ? !!card.isSingleStore : false;
+  // Non-monetary benefit ("2 family pizzas", "coffee for ₪1"): the
+  // amounts stay in place and keep feeding every total — only the
+  // labels soften to "estimated", so a benefit can sit in the list
+  // without inventing a precise price for it.
+  const isNonMon  = card ? !!card.isNonMonetary : false;
   const original  = card ? (card.originalAmount  ?? '') : '';
   const remaining = card ? (card.remainingAmount ?? '') : '';
   const title     = card ? (card.title   || '') : '';
@@ -216,14 +222,21 @@ function _renderForm(card) {
         </div>
       </div>
 
+      <div class="form-group">
+        <label class="form-checkbox">
+          <input type="checkbox" id="f-vc-nonMonetary" ${isNonMon ? 'checked' : ''} />
+          <span>${t('vouchers.field.nonMonetary')}</span>
+        </label>
+      </div>
+
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label" for="f-vc-original">${t('vouchers.field.original')}</label>
+          <label class="form-label" for="f-vc-original" id="f-vc-original-label">${_amountLabel(isNonMon)}</label>
           <input class="form-input" id="f-vc-original" type="number" min="0" step="0.01"
                  inputmode="decimal" value="${original}" />
         </div>
         <div class="form-group">
-          <label class="form-label" for="f-vc-remaining">${t('vouchers.field.remaining')}</label>
+          <label class="form-label" for="f-vc-remaining" id="f-vc-remaining-label">${_remainingLabel(isNonMon)}</label>
           <input class="form-input" id="f-vc-remaining" type="number" min="0" step="0.01"
                  inputmode="decimal" value="${remaining}" />
         </div>
@@ -286,6 +299,15 @@ function _renderForm(card) {
   `;
 }
 
+// Label pair for the two amount inputs. Flipping the checkbox only
+// changes the wording — zero remaining still means "used up".
+function _amountLabel(isNonMon) {
+  return isNonMon ? t('vouchers.field.originalEstimated') : t('vouchers.field.original');
+}
+function _remainingLabel(isNonMon) {
+  return isNonMon ? t('vouchers.field.remainingEstimated') : t('vouchers.field.remaining');
+}
+
 function _storeRowHtml(store, idx) {
   return `
     <div class="edit-voucher-store-row" data-idx="${idx}">
@@ -309,6 +331,15 @@ function _wireForm() {
   const list     = document.getElementById('f-vc-stores');
   const fileInp  = document.getElementById('f-vc-file');
   const removeBtn = document.getElementById('f-vc-remove');
+  const nonMonInp = document.getElementById('f-vc-nonMonetary');
+
+  nonMonInp?.addEventListener('change', () => {
+    const on = !!nonMonInp.checked;
+    const origLabel = document.getElementById('f-vc-original-label');
+    const remLabel  = document.getElementById('f-vc-remaining-label');
+    if (origLabel) origLabel.textContent = _amountLabel(on);
+    if (remLabel)  remLabel.textContent  = _remainingLabel(on);
+  });
 
   addBtn?.addEventListener('click', () => {
     const idx = list.querySelectorAll('.edit-voucher-store-row').length;
@@ -357,6 +388,7 @@ function _readForm() {
     : parseFloat(remVal);
   const currency = document.getElementById('f-vc-currency')?.value || 'ILS';
   const isSingleStore = !!document.getElementById('f-vc-singleStore')?.checked;
+  const isNonMonetary = !!document.getElementById('f-vc-nonMonetary')?.checked;
   const exp       = document.getElementById('f-vc-exp')?.value    || '';
   const issue     = document.getElementById('f-vc-issue')?.value  || '';
   const code      = (document.getElementById('f-vc-code')?.value  || '').trim();
@@ -400,6 +432,7 @@ function _readForm() {
     titleEn:         titleEn || null,
     originalAmount:  original,
     remainingAmount: remaining,
+    isNonMonetary,
     currency,
     stores,
     isSingleStore,

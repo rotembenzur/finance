@@ -6577,6 +6577,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Non-monetary benefit marker — sits beside the estimated amount so
+   the "~" never has to carry the meaning alone. Quiet pill, same
+   family as the reimbursement chips. */
+.voucher-card-benefit {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-2xs, 11px);
+  font-weight: var(--font-semibold);
+  letter-spacing: var(--tracking-wide);
+  background: var(--accent-gold-soft, rgba(20, 20, 30, 0.05));
+  color: var(--accent-gold, var(--text-secondary));
+  white-space: nowrap;
+}
+
 .voucher-card-foot {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
   margin-top: var(--space-2);

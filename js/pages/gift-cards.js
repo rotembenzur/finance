@@ -17,16 +17,21 @@
 
 import { t, currentLang } from '../i18n.js';
 import { formatReportDate } from '../dates.js';
-import { formatCurrency, calcGiftCardsTotal } from '../utils.js';
+import { formatCurrency, calcGiftCardsTotal, ltr, stripLtr } from '../utils.js';
 import { formatForeignAmount } from '../fx.js';
 import { getAttachmentURL } from '../voucher-storage.js';
 import { getAppData } from '../state.js';
 import { showToast } from '../components/toast.js';
 import { openEditGiftCardModal } from '../components/edit-gift-card.js';
 
-function _formatVoucherAmount(amount, currency) {
+// `approx` marks a non-monetary benefit, whose amount is the user's
+// own estimate: rendered with a leading tilde (~₪80) so the number
+// never reads as an exact balance. The tilde goes inside the LTR
+// isolate, otherwise RTL layout would flip it to the wrong side.
+function _formatVoucherAmount(amount, currency, approx = false) {
   const code = currency || 'ILS';
-  return code === 'ILS' ? formatCurrency(amount) : formatForeignAmount(amount, code);
+  const text = code === 'ILS' ? formatCurrency(amount) : formatForeignAmount(amount, code);
+  return approx ? ltr('~' + stripLtr(text)) : text;
 }
 
 // ── Page-local filter/sort/search state ──────────────────────
@@ -253,6 +258,7 @@ function _renderVoucherCard(card) {
     ? (card.title || card.titleEn || '')
     : (card.titleEn || card.title || '');
   const hasFile     = !!(card.attachment && card.attachment.ref);
+  const isNonMon    = !!card.isNonMonetary;
   const daysLeft    = _daysUntil(card.expirationDate);
   const expHtml     = _expirationHtml(card.expirationDate, daysLeft, status);
 
@@ -267,10 +273,11 @@ function _renderVoucherCard(card) {
       </header>
 
       <div class="voucher-card-amount">
-        <span class="voucher-card-remaining">${_formatVoucherAmount(remaining, card.currency)}</span>
+        <span class="voucher-card-remaining">${_formatVoucherAmount(remaining, card.currency, isNonMon)}</span>
         ${original > 0 && original !== remaining
-          ? `<span class="voucher-card-of-original">/ ${_formatVoucherAmount(original, card.currency)}</span>`
+          ? `<span class="voucher-card-of-original">/ ${_formatVoucherAmount(original, card.currency, isNonMon)}</span>`
           : ''}
+        ${isNonMon ? `<span class="voucher-card-benefit">${t('vouchers.benefitTag')}</span>` : ''}
       </div>
 
       <footer class="voucher-card-foot">
