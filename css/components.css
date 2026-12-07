@@ -457,6 +457,15 @@
   color: var(--text-secondary);
 }
 
+/* Remove-account confirmation — plain statements of what the removal
+   touches, one per line, in body text so they read before the buttons. */
+.edit-amount-remove-line {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  line-height: 1.5;
+  margin: 0;
+}
+
 .edit-amount-section-label {
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);

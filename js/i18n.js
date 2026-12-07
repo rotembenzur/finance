@@ -905,6 +905,24 @@ export const TRANSLATIONS = {
     'editAmount.total':   'Total',
     'editAmount.invalid': 'Please enter a valid amount.',
 
+    // Remove a bank account (checking) — cascades to what hangs off it
+    'editAmount.removeAccount':      'Remove this account',
+    'editAmount.removeTitle':        'Remove account',
+    'editAmount.removeLead':         'Remove {name} for good? Its balance ({amount}) will leave your net worth.',
+    'editAmount.removeTxs':          '{count} manual transactions are linked to this account.',
+    'editAmount.removeTxsDelete':    'Delete them too',
+    'editAmount.removeTxsHint':      'Leave unchecked to keep them in your spending and income history.',
+    'editAmount.removeDepositsInto': '{count} standing orders into this account will be deleted.',
+    'editAmount.removeSalary':       'Your salary is deposited to this account. Where does it go now?',
+    'editAmount.removeSalaryNone':   'No account',
+    'editAmount.removeOrders':       '{count} standing orders are paid from this bank. Which bank pays them now?',
+    'editAmount.removeOrdersKeep':   "Don't change",
+    'editAmount.removeCards':        'Still linked to this bank: {names}.',
+    'editAmount.removeIrreversible': "This can't be undone.",
+    'editAmount.removeConfirm':      'Remove for good',
+    'editAmount.removeBack':         'Back',
+    'editAmount.removed':            'The account was removed.',
+
     // Annual-contribution section (Investment Gemel etc.)
     'editAmount.yearlySection':     'Yearly contributions',
     'editAmount.yearlyDeposited':   'Deposited this year',
@@ -2559,6 +2577,24 @@ export const TRANSLATIONS = {
     'valueHistory.close':        'סגור',
 
     'editAmount.invalid': 'נא להזין סכום תקין.',
+
+    // הסרת חשבון בנק (עו״ש) — כולל מה שמקושר אליו
+    'editAmount.removeAccount':      'הסרת החשבון',
+    'editAmount.removeTitle':        'הסרת חשבון',
+    'editAmount.removeLead':         'להסיר את {name} לצמיתות? היתרה שלו ({amount}) תצא מהשווי הנקי.',
+    'editAmount.removeTxs':          '{count} תנועות ידניות מקושרות לחשבון.',
+    'editAmount.removeTxsDelete':    'למחוק גם אותן',
+    'editAmount.removeTxsHint':      'בלי סימון הן יישארו בהיסטוריית ההוצאות וההכנסות.',
+    'editAmount.removeDepositsInto': '{count} הוראות קבע שנכנסות לחשבון יימחקו.',
+    'editAmount.removeSalary':       'המשכורת נכנסת לחשבון הזה. לאן היא נכנסת עכשיו?',
+    'editAmount.removeSalaryNone':   'ללא חשבון',
+    'editAmount.removeOrders':       '{count} הוראות קבע יורדות מהבנק הזה. מאיזה בנק הן יורדות עכשיו?',
+    'editAmount.removeOrdersKeep':   'להשאיר כמו שזה',
+    'editAmount.removeCards':        'עדיין מקושר לבנק הזה: {names}.',
+    'editAmount.removeIrreversible': 'אי אפשר לבטל את הפעולה.',
+    'editAmount.removeConfirm':      'הסרה סופית',
+    'editAmount.removeBack':         'חזרה',
+    'editAmount.removed':            'החשבון הוסר.',
 
     // Portfolio allocation breakdown — categorized by real economic
     // exposure (what the money is actually tracking), not by the

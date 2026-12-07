@@ -19,13 +19,17 @@
 
 import { t, currentLang } from '../i18n.js';
 import { getAppData } from '../state.js';
-import { updateEntry } from '../app.js';
-import { formatCurrency, getBanks, getBankDisplayName } from '../utils.js';
-import { todayISO, generateId, hasValueHistoryTracking } from '../store.js';
+import { updateEntry, init } from '../app.js';
+import { formatCurrency, getBanks, getBank, getBankDisplayName } from '../utils.js';
+import { todayISO, generateId, hasValueHistoryTracking, saveData } from '../store.js';
 import { openValueHistoryModal } from './value-history.js';
+import { showToast } from './toast.js';
 import { getList, getItem, cfgLabel } from '../config/registry.js';
 
 let _editEntryId = null;
+// True while the modal shows the remove-account confirmation instead of
+// the amount form; the Save button then performs the removal.
+let _removeMode = false;
 
 
 // ── Public API ───────────────────────────────────────────────────
@@ -35,6 +39,7 @@ export function openEditAmountModal(entryId) {
   if (!entry) return;
 
   _editEntryId = entryId;
+  _removeMode  = false;
 
   const overlay   = document.getElementById('modal-overlay');
   const titleEl   = document.getElementById('modal-title');
@@ -62,6 +67,10 @@ export function openEditAmountModal(entryId) {
   if (!isMultiTrack && _hasAnnualLimit(entry)) _wireAnnualLimitInputs(entry);
   if (_canShowRecurringSection(entry)) _wireRecurringToggle();
   if (hasValueHistoryTracking(entry)) _wireViewHistoryLink(entry);
+  if (_canRemoveAccount(entry)) {
+    document.getElementById('f-amount-remove')
+      ?.addEventListener('click', () => _openRemoveConfirm(entry));
+  }
 
   overlay.classList.add('open');
 
@@ -78,10 +87,12 @@ export function hasPendingAmountEdit() {
 
 export function clearPendingAmountEdit() {
   _editEntryId = null;
+  _removeMode  = false;
 }
 
 export function applyPendingAmountEdit() {
   if (!_editEntryId) return false;
+  if (_removeMode) return _applyRemoveAccount();
 
   const entry = getAppData().entries.find(e => e.id === _editEntryId);
   if (!entry) { _editEntryId = null; return false; }
@@ -237,6 +248,9 @@ function _renderSingleAmountForm(entry) {
       ${annualHtml}
       ${recurringHtml}
       <p id="f-edit-error" class="form-error" style="display:none"></p>
+      ${_canRemoveAccount(entry)
+        ? `<button type="button" class="btn btn-ghost btn-sm edit-cash-remove" id="f-amount-remove">${t('editAmount.removeAccount')}</button>`
+        : ''}
     </div>
   `;
 }
@@ -303,6 +317,177 @@ function _renderAnnualLimitSection(entry) {
 
 function _hasAnnualLimit(entry) {
   return entry.annualLimit !== null && entry.annualLimit !== undefined;
+}
+
+// ── Remove account ──────────────────────────────────────────────
+//
+// A closed bank account has to go everywhere it is referenced, not
+// just from entries[]: manual bank transactions point at it by
+// accountId, standing orders deposit into it by toEntryId, the salary
+// lands in it by toEntryId, and standing orders / cards tied to its
+// bank by fromBankId / bankId. The confirmation lists what is
+// attached so nothing disappears unseen, and lets the user move the
+// salary and standing orders to another account first.
+//
+// Only checking accounts get this today — they're the bank accounts
+// this editor serves. Reimbursement links keep their own amounts, so
+// deleting a linked income transaction leaves the expense settled.
+
+function _canRemoveAccount(entry) {
+  return !!entry && entry.type === 'checking';
+}
+
+function _accountLabel(entry, data) {
+  const bank = entry.bankId ? getBank(data, entry.bankId) : null;
+  const bankName = bank ? getBankDisplayName(bank) : (entry.institution || '');
+  return [bankName, entry.name || entry.nameEn || ''].filter(Boolean).join(' · ');
+}
+
+function _accountRemovalImpact(entry, data) {
+  const entries   = data.entries   || [];
+  const recurring = data.recurring || [];
+  const otherAccounts = entries.filter(e =>
+    e && e.id !== entry.id && e.type === 'checking' && e.isActive !== false);
+  // Standing orders and bank cards are drawn from a checking account.
+  // While another one stays open at the same bank they remain valid.
+  const bankStillOpen = !!entry.bankId && otherAccounts.some(e => e.bankId === entry.bankId);
+  const bankGone      = !!entry.bankId && !bankStillOpen;
+
+  const depositsInto = recurring.filter(r => r && r.toEntryId === entry.id);
+  return {
+    txs:          (data.bankTransactions || []).filter(tx => tx && tx.accountId === entry.id),
+    depositsInto,
+    salaryHere:   !!(data.salary && data.salary.toEntryId === entry.id),
+    ordersFromBank: bankGone
+      ? recurring.filter(r => r && r.isActive !== false
+          && r.fromBankId === entry.bankId && !depositsInto.includes(r))
+      : [],
+    cardsAtBank: bankGone
+      ? (data.cards || []).filter(c => c && c.isActive && c.bankId === entry.bankId)
+      : [],
+    otherAccounts,
+    // Banks that still have an open checking account, for re-pointing
+    // standing orders. Distinct, in account order.
+    otherBankIds: [...new Set(otherAccounts.map(e => e.bankId).filter(id => id && id !== entry.bankId))],
+  };
+}
+
+function _openRemoveConfirm(entry) {
+  const data   = getAppData();
+  const impact = _accountRemovalImpact(entry, data);
+  _removeMode  = true;
+
+  const titleEl   = document.getElementById('modal-title');
+  const bodyEl    = document.getElementById('modal-body');
+  const saveBtnEl = document.getElementById('modal-save-btn');
+  titleEl.textContent   = t('editAmount.removeTitle');
+  saveBtnEl.textContent = t('editAmount.removeConfirm');
+  saveBtnEl.className   = 'btn btn-danger';
+  bodyEl.innerHTML      = _renderRemoveConfirm(entry, impact, data);
+
+  document.getElementById('f-remove-back')
+    ?.addEventListener('click', () => openEditAmountModal(entry.id));
+}
+
+function _renderRemoveConfirm(entry, impact, data) {
+  const balance = Number(entry.balance ?? entry.currentValue) || 0;
+  const lead = t('editAmount.removeLead')
+    .replace('{name}', _esc(_accountLabel(entry, data)))
+    .replace('{amount}', formatCurrency(balance));
+
+  const txHtml = impact.txs.length ? `
+    <div class="form-group">
+      <p class="edit-amount-remove-line">${t('editAmount.removeTxs').replace('{count}', String(impact.txs.length))}</p>
+      <label class="form-checkbox">
+        <input type="checkbox" id="f-remove-txs" checked />
+        <span>${t('editAmount.removeTxsDelete')}</span>
+      </label>
+      <small class="form-hint">${t('editAmount.removeTxsHint')}</small>
+    </div>` : '';
+
+  const depositsHtml = impact.depositsInto.length ? `
+    <p class="edit-amount-remove-line">${t('editAmount.removeDepositsInto').replace('{count}', String(impact.depositsInto.length))}</p>` : '';
+
+  const salaryHtml = impact.salaryHere ? `
+    <div class="form-group">
+      <label class="form-label" for="f-remove-salary">${t('editAmount.removeSalary')}</label>
+      <select class="form-select" id="f-remove-salary">
+        ${impact.otherAccounts.map(e =>
+          `<option value="${_esc(e.id)}">${_esc(_accountLabel(e, data))}</option>`).join('')}
+        <option value="">${t('editAmount.removeSalaryNone')}</option>
+      </select>
+    </div>` : '';
+
+  const ordersHtml = (impact.ordersFromBank.length && impact.otherBankIds.length) ? `
+    <div class="form-group">
+      <label class="form-label" for="f-remove-orders">${t('editAmount.removeOrders').replace('{count}', String(impact.ordersFromBank.length))}</label>
+      <select class="form-select" id="f-remove-orders">
+        ${impact.otherBankIds.map(id => {
+          const bank = getBank(data, id);
+          return `<option value="${_esc(id)}">${_esc(bank ? getBankDisplayName(bank) : id)}</option>`;
+        }).join('')}
+        <option value="">${t('editAmount.removeOrdersKeep')}</option>
+      </select>
+    </div>` : '';
+
+  const cardsHtml = impact.cardsAtBank.length ? `
+    <p class="form-hint form-hint--warning">${t('editAmount.removeCards')
+      .replace('{names}', _esc(impact.cardsAtBank.map(c => c.name || c.nameEn || c.last4 || '').filter(Boolean).join(', ')))}</p>` : '';
+
+  return `
+    <div class="edit-amount">
+      <p class="edit-amount-remove-line">${lead}</p>
+      ${txHtml}
+      ${depositsHtml}
+      ${salaryHtml}
+      ${ordersHtml}
+      ${cardsHtml}
+      <p class="form-hint">${t('editAmount.removeIrreversible')}</p>
+      <button type="button" class="btn btn-ghost btn-sm" id="f-remove-back">${t('editAmount.removeBack')}</button>
+    </div>
+  `;
+}
+
+function _applyRemoveAccount() {
+  const data  = getAppData();
+  const entry = (data.entries || []).find(e => e.id === _editEntryId);
+  if (!entry) { _editEntryId = null; _removeMode = false; return false; }
+
+  const impact    = _accountRemovalImpact(entry, data);
+  const deleteTxs = !!document.getElementById('f-remove-txs')?.checked;
+  const salaryTo  = document.getElementById('f-remove-salary')?.value || null;
+  const ordersTo  = document.getElementById('f-remove-orders')?.value || null;
+
+  data.entries = data.entries.filter(e => e.id !== entry.id);
+
+  if (deleteTxs && impact.txs.length) {
+    const ids = new Set(impact.txs.map(tx => tx.id));
+    data.bankTransactions = data.bankTransactions.filter(tx => !ids.has(tx.id));
+    // Same tombstone the single-transaction delete writes.
+    const tomb = data.deletedBankTxIds = data.deletedBankTxIds || [];
+    for (const id of ids) if (!tomb.includes(id)) tomb.push(id);
+  }
+
+  if (impact.depositsInto.length) {
+    data.recurring = data.recurring.filter(r => !impact.depositsInto.includes(r));
+  }
+  if (ordersTo) {
+    for (const r of impact.ordersFromBank) r.fromBankId = ordersTo;
+  }
+  if (impact.salaryHere) {
+    data.salary.toEntryId = salaryTo;
+    data.salary.updatedAt = todayISO();
+  }
+
+  data.meta.lastUpdated = todayISO();
+  saveData(data);
+  init();
+
+  _editEntryId = null;
+  _removeMode  = false;
+  document.getElementById('modal-overlay').classList.remove('open');
+  showToast({ tone: 'info', message: t('editAmount.removed') });
+  return true;
 }
 
 // ── Recurring transfer section ──────────────────────────────────
