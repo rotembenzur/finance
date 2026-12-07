@@ -1003,9 +1003,10 @@ export const TRANSLATIONS = {
 
     // Portfolio cash-available edit modal
     'editPortfolioCash.title':       'Cash available at broker',
-    'editPortfolioCash.amount':      'Amount',
+    'editPortfolioCash.amountILS':   'Amount in shekels',
+    'editPortfolioCash.amountUSD':   'Amount in dollars',
     'editPortfolioCash.placeholder': '0',
-    'editPortfolioCash.hint':        "What's currently sitting uninvested at this broker. Leave empty to hide the stat.",
+    'editPortfolioCash.hint':        "What's currently sitting uninvested at this broker, in each currency. Counted in your invested total and net worth (dollars converted at the current rate). Leave both empty to hide the stat.",
     'editPortfolioCash.invalid':     'Enter a non-negative amount.',
 
     // Portfolio classification — drives the header sublabel under
@@ -2631,9 +2632,10 @@ export const TRANSLATIONS = {
 
     // מודאל עריכת מזומן זמין בתיק
     'editPortfolioCash.title':       'מזומן זמין בברוקר',
-    'editPortfolioCash.amount':      'סכום',
+    'editPortfolioCash.amountILS':   'סכום בשקלים',
+    'editPortfolioCash.amountUSD':   'סכום בדולרים',
     'editPortfolioCash.placeholder': '0',
-    'editPortfolioCash.hint':        'הסכום שיושב כרגע לא מושקע אצל הברוקר. השאירי ריק כדי להסתיר את השדה.',
+    'editPortfolioCash.hint':        'הסכום שיושב כרגע לא מושקע אצל הברוקר, בכל מטבע. נספר בסך ההשקעות ובשווי הנקי (דולרים לפי השער הנוכחי). השאירי את שני השדות ריקים כדי להסתיר את הנתון.',
     'editPortfolioCash.invalid':     'יש להזין סכום לא שלילי.',
 
     // סיווג תיק — כותרת המשנה מתחת לשם התיק בכותרת

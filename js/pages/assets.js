@@ -22,8 +22,8 @@ import {
   getPortfolios, getStandaloneInvested, getPortfolioHoldings,
   getPortfolio, getPortfolioDisplayName, getProvider, getBank,
   entryValue, typeLabel, gainClass,
-  formatCurrency, formatNumber,
-  calcGainFromCostBasis,
+  formatCurrency, formatNumber, ltr,
+  calcGainFromCostBasis, calcPortfolioCashILS,
   _iconSync, _iconPortfolio, _iconEdit, _iconInfo,
   jsArg,
 } from '../utils.js';
@@ -32,6 +32,7 @@ import { findTermsForPortfolio, findTermsForEntry } from '../data/brokerage-term
 import { renderBrokerTermsBtn } from '../components/broker-terms.js';
 import { getStockQuote, STOCK_QUOTES } from '../stock-quotes.js';
 import { computeRiskProfile } from '../risk-model.js';
+import { formatForeignAmount } from '../fx.js';
 
 export function renderAssets(data) {
   const portfolios = getPortfolios(data);
@@ -268,15 +269,18 @@ function _renderHeroGain(gain, gainPct, invested, positions) {
 function _renderHeroContext(data, portfolio) {
   const items = [];
 
-  // Cash available — editable. Renders "—" when unset, with the
-  // same edit affordance so the user can establish a value.
-  const cashValue = portfolio.cashAvailable != null
-    ? formatCurrency(portfolio.cashAvailable)
-    : '—';
+  // Cash available — editable. The broker holds cash in both ILS and
+  // USD, so the value reads "₪2,400 · $500" (either side drops out
+  // when unset). Renders "—" when both are unset, with the same edit
+  // affordance so the user can establish a value.
+  const cashParts = [];
+  if (portfolio.cashAvailable != null)    cashParts.push(formatCurrency(portfolio.cashAvailable));
+  if (portfolio.cashAvailableUSD != null) cashParts.push(ltr(formatForeignAmount(portfolio.cashAvailableUSD, 'USD')));
+  const cashValue = cashParts.length ? cashParts.join(' · ') : '—';
   items.push(`
     <span class="portfolio-hero-context-item">
       <span class="portfolio-hero-context-label">${t('portfolio.cashAvailable')}</span>
-      <span class="portfolio-hero-context-value ${portfolio.cashAvailable == null ? 'is-placeholder' : ''}">${cashValue}</span>
+      <span class="portfolio-hero-context-value ${cashParts.length ? '' : 'is-placeholder'}">${cashValue}</span>
       <button class="icon-btn portfolio-hero-context-edit"
               onclick="openEditPortfolioCashModal('${jsArg(portfolio.id)}')"
               title="${t('action.edit')}"
@@ -288,7 +292,7 @@ function _renderHeroContext(data, portfolio) {
   // Risk Surface carries the per-dimension breakdown, so we keep
   // just the score + the composed interpretation sentence here as
   // a quick read at the portfolio level.
-  const risk = computeRiskProfile(portfolio, data.entries || []);
+  const risk = computeRiskProfile(portfolio, data.entries || [], calcPortfolioCashILS(portfolio, data));
   if (risk) {
     const tmpl = t('risk.interpretation.template');
     const interp = tmpl

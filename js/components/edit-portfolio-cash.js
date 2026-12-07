@@ -1,8 +1,10 @@
 // ─────────────────────────────────────────────────────────────────
 //  EDIT PORTFOLIO CASH
 //
-//  A focused single-field modal for adjusting `portfolio.cashAvailable`
-//  — the uninvested cash sitting at the broker. The user edits this
+//  A focused modal for adjusting the uninvested cash sitting at the
+//  broker. IBI holds cash in two currencies, so there are two fields:
+//  `portfolio.cashAvailable` (ILS) and `portfolio.cashAvailableUSD`
+//  (USD; older snapshots without it read as unset). The user edits this
 //  manually between Sync-from-broker actions; the next Sync will
 //  overwrite the figure with whatever the broker reports.
 //
@@ -41,17 +43,27 @@ export function openEditPortfolioCashModal(portfolioId) {
   cancelEl.textContent    = t('modal.cancel');
   overlay.classList.remove('modal-overlay--wide');
 
-  const current = portfolio.cashAvailable != null ? portfolio.cashAvailable : '';
+  const current    = portfolio.cashAvailable    != null ? portfolio.cashAvailable    : '';
+  const currentUSD = portfolio.cashAvailableUSD != null ? portfolio.cashAvailableUSD : '';
 
   bodyEl.innerHTML = `
     <form class="edit-portfolio-cash" onsubmit="event.preventDefault()">
       <div class="edit-portfolio-cash-portfolio">${portfolio.name || portfolio.nameEn || ''}</div>
       <div class="form-group">
-        <label class="form-label" for="f-pc-amount">${t('editPortfolioCash.amount')}</label>
+        <label class="form-label" for="f-pc-amount">${t('editPortfolioCash.amountILS')}</label>
         <div class="input-with-symbol">
           <span class="currency-symbol">₪</span>
           <input class="form-input" id="f-pc-amount" type="number" min="0" step="0.01"
                  inputmode="decimal" value="${current}"
+                 placeholder="${t('editPortfolioCash.placeholder')}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="f-pc-amount-usd">${t('editPortfolioCash.amountUSD')}</label>
+        <div class="input-with-symbol">
+          <span class="currency-symbol">$</span>
+          <input class="form-input" id="f-pc-amount-usd" type="number" min="0" step="0.01"
+                 inputmode="decimal" value="${currentUSD}"
                  placeholder="${t('editPortfolioCash.placeholder')}" />
         </div>
         <small class="form-hint">${t('editPortfolioCash.hint')}</small>
@@ -77,28 +89,20 @@ export function applyPendingPortfolioCashEdit() {
   const idx = (data.portfolios || []).findIndex(p => p.id === _portfolioId);
   if (idx === -1) { _portfolioId = null; return false; }
 
-  const inp = document.getElementById('f-pc-amount');
-  const raw = inp ? inp.value : '';
-  const parsed = parseFloat(raw);
   const errorEl = document.getElementById('f-pc-error');
 
-  // Empty input clears the field (cashAvailable: null) — the hero
-  // stat slot then drops out cleanly via _renderHeroStats's gate.
-  let nextValue;
-  if (raw === '' || raw == null) {
-    nextValue = null;
-  } else if (!Number.isFinite(parsed) || parsed < 0) {
-    if (errorEl) { errorEl.textContent = t('editPortfolioCash.invalid'); errorEl.style.display = 'block'; }
-    inp?.focus();
-    return false;
-  } else {
-    nextValue = parsed;
-  }
+  // Empty input clears that currency (null) — the hero drops that side
+  // of the cash figure, and shows "—" when both are empty.
+  const nextValue    = _readAmount('f-pc-amount', errorEl);
+  if (nextValue === undefined) return false;
+  const nextValueUSD = _readAmount('f-pc-amount-usd', errorEl);
+  if (nextValueUSD === undefined) return false;
 
   data.portfolios[idx] = {
     ...data.portfolios[idx],
-    cashAvailable: nextValue,
-    updatedAt:     todayISO(),
+    cashAvailable:    nextValue,
+    cashAvailableUSD: nextValueUSD,
+    updatedAt:        todayISO(),
   };
   data.meta.lastUpdated = todayISO();
   saveData(data);
@@ -107,4 +111,20 @@ export function applyPendingPortfolioCashEdit() {
   _portfolioId = null;
   document.getElementById('modal-overlay').classList.remove('open');
   return true;
+}
+
+// Reads one amount input: null when empty, the number when valid, or
+// undefined (after showing the error and focusing the input) when it
+// isn't a non-negative number.
+function _readAmount(inputId, errorEl) {
+  const inp = document.getElementById(inputId);
+  const raw = inp ? inp.value : '';
+  if (raw === '' || raw == null) return null;
+  const parsed = parseFloat(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    if (errorEl) { errorEl.textContent = t('editPortfolioCash.invalid'); errorEl.style.display = 'block'; }
+    inp?.focus();
+    return undefined;
+  }
+  return parsed;
 }

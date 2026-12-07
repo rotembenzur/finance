@@ -76,7 +76,11 @@ function _parseIso(s) {
 }
 
 
-export function computeRiskProfile(portfolio, allEntries) {
+// `portfolioCashILS` is the broker cash already converted to ILS
+// (utils.calcPortfolioCashILS: ILS + USD). This module stays free of
+// the FX module, so the caller converts; without it, only the ILS
+// cash field is counted.
+export function computeRiskProfile(portfolio, allEntries, portfolioCashILS) {
   if (!portfolio) return null;
 
   const positions = (allEntries || []).filter(
@@ -97,7 +101,10 @@ export function computeRiskProfile(portfolio, allEntries) {
       _sumKeys(byClass, EQUITY_CLASSES)
     + (byClass.unknown || 0);
   const bondValue   = _sumKeys(byClass, BOND_CLASSES);
-  const cashValue   = _sumKeys(byClass, CASH_CLASSES) + (Number(portfolio.cashAvailable) || 0);
+  const brokerCash  = Number.isFinite(portfolioCashILS)
+    ? portfolioCashILS
+    : (Number(portfolio.cashAvailable) || 0);
+  const cashValue   = _sumKeys(byClass, CASH_CLASSES) + brokerCash;
   const totalInvested = equityValue + bondValue + cashValue;
 
   if (totalInvested <= 0) return null;

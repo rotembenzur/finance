@@ -168,6 +168,7 @@ export const DISPLAY_STATE = {
       totalGainPercent:    13.75,
 
       cashAvailable:        2400,
+      cashAvailableUSD:      650,
 
       dailyChange:         null,
       dailyChangePercent:  null,

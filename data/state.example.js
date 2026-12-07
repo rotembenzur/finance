@@ -99,6 +99,7 @@ export const FINANCIAL_STATE = {
       totalGainPercent:    11.11,
 
       cashAvailable:         100,
+      cashAvailableUSD:     null,
 
       dailyChange:         null,
       dailyChangePercent:  null,

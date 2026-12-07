@@ -152,8 +152,29 @@ export function calcAvailableNet(data) {
   return calcAvailableTotal(data) - calcCardsOutstanding(data);
 }
 
+// Invested = invested-tier entries + the uninvested cash sitting at
+// each broker. Portfolio cash lives on the portfolio object, not as
+// an entry, so the entry sum alone would miss it (and with it, net
+// worth would too).
 export function calcInvestedTotal(data) {
-  return getInvestedEntries(data).reduce((sum, e) => sum + entryValue(e), 0);
+  return getInvestedEntries(data).reduce((sum, e) => sum + entryValue(e), 0)
+       + calcPortfoliosCashTotal(data);
+}
+
+// A portfolio's uninvested cash in ILS. Brokers like IBI hold cash in
+// both ILS (`cashAvailable`) and USD (`cashAvailableUSD`); the USD side
+// routes through the FX module. Missing fields count as 0, and a
+// missing rate coerces to 0 like the other totals (never NaN).
+export function calcPortfolioCashILS(portfolio, data) {
+  if (!portfolio) return 0;
+  const ils = Number(portfolio.cashAvailable) || 0;
+  const usd = Number(portfolio.cashAvailableUSD) || 0;
+  const usdInILS = usd ? convertToILS(usd, 'USD', data) : 0;
+  return ils + (Number.isFinite(usdInILS) ? usdInILS : 0);
+}
+
+export function calcPortfoliosCashTotal(data) {
+  return getPortfolios(data).reduce((sum, p) => sum + calcPortfolioCashILS(p, data), 0);
 }
 
 export function calcFutureWealthTotal(data) {

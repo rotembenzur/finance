@@ -45,7 +45,7 @@ import {
   entryValue, entryValueILS, getPortfolioHoldings, calcMonthlyBurn,
   calcCardPendingCharges, calcCardsOutstanding, calcNetWorth,
   calcAvailableTotal, calcInvestedTotal, calcFutureWealthTotal,
-  calcFutureDepositsTotal, calcLiabilitiesTotal,
+  calcFutureDepositsTotal, calcLiabilitiesTotal, calcPortfolioCashILS,
   getSalary, salaryIsConfigured, getSalaryDestinationEntry, nextDepositDate,
 } from '../utils.js';
 import { scoreRiskComposition, getUserAge } from '../risk-model.js';
@@ -145,7 +145,7 @@ function _buildAccountGroups(data) {
     if (p.isActive === false) continue;
     const holdings = getPortfolioHoldings(data, p.id);
     const { equityValue, bondValue, cashValue, techValue } = _bucketHoldings(holdings);
-    const portfolioCash = Number(p.cashAvailable) || 0;
+    const portfolioCash = calcPortfolioCashILS(p, data);
     const total = equityValue + bondValue + cashValue + portfolioCash;
     if (total <= 0) continue;
 
