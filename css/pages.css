@@ -6610,6 +6610,24 @@
 .voucher-card-actions {
   display: flex; gap: var(--space-2);
 }
+/* Mark-used / undo sits on the balance row, pushed to the far end so
+   it lines up opposite the amount it zeroes. */
+.voucher-card-used-btn {
+  margin-inline-start: auto;
+  align-self: center;
+}
+/* The card's main action: tinted in the "active" green so it reads as
+   the thing to do once the voucher has been spent. */
+.voucher-mark-used {
+  background: rgba(47, 158, 111, 0.12);
+  color: #2f9e6f;
+  border: 1px solid rgba(47, 158, 111, 0.35);
+  font-weight: var(--font-semibold);
+}
+.voucher-mark-used:hover {
+  background: rgba(47, 158, 111, 0.2);
+  color: #24805a;
+}
 
 /* Edit-voucher modal — store-alias rows, file display, etc. */
 .edit-voucher-store-row {

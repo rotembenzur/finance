@@ -23,6 +23,8 @@ import { getAttachmentURL } from '../voucher-storage.js';
 import { getAppData } from '../state.js';
 import { showToast } from '../components/toast.js';
 import { openEditGiftCardModal } from '../components/edit-gift-card.js';
+import { saveData, todayISO } from '../store.js';
+import { init } from '../app.js';
 
 // `approx` marks a non-monetary benefit, whose amount is the user's
 // own estimate: rendered with a leading tilde (~₪80) so the number
@@ -278,6 +280,12 @@ function _renderVoucherCard(card) {
           ? `<span class="voucher-card-of-original">/ ${_formatVoucherAmount(original, card.currency, isNonMon)}</span>`
           : ''}
         ${isNonMon ? `<span class="voucher-card-benefit">${t('vouchers.benefitTag')}</span>` : ''}
+        ${status === 'active' || status === 'partial'
+          ? `<button type="button" class="btn btn-sm voucher-card-used-btn voucher-mark-used requires-write" data-voucher-used="${card.id}">${t('vouchers.markUsed')}</button>`
+          : ''}
+        ${status === 'used' && Number(card.remainingBeforeUsed) > 0
+          ? `<button type="button" class="btn btn-ghost btn-sm voucher-card-used-btn requires-write" data-voucher-unuse="${card.id}">${t('vouchers.undoUsed')}</button>`
+          : ''}
       </div>
 
       <footer class="voucher-card-foot">
@@ -321,6 +329,16 @@ export async function handleVoucherAction(target, rerender) {
     await _openAttachment(view.getAttribute('data-voucher-view'));
     return true;
   }
+  const used = target.closest('[data-voucher-used]');
+  if (used) {
+    _setUsed(used.getAttribute('data-voucher-used'), true);
+    return true;
+  }
+  const unuse = target.closest('[data-voucher-unuse]');
+  if (unuse) {
+    _setUsed(unuse.getAttribute('data-voucher-unuse'), false);
+    return true;
+  }
   const edit = target.closest('[data-voucher-edit]');
   if (edit) {
     openEditGiftCardModal(edit.getAttribute('data-voucher-edit'));
@@ -333,6 +351,35 @@ export async function handleVoucherAction(target, rerender) {
     return true;
   }
   return false;
+}
+
+// One-click "used up": zeroes the remaining balance, which is what
+// makes effectiveStatus() report 'used'. The balance before the
+// click is kept on remainingBeforeUsed so the card can offer a
+// one-click undo. A later save from the edit modal rebuilds the
+// record and drops that field, as an explicit edit should.
+function _setUsed(cardId, used) {
+  const data = getAppData();
+  const list = data && Array.isArray(data.giftCards) ? data.giftCards : [];
+  const card = list.find(c => c.id === cardId);
+  if (!card) return;
+  const now = todayISO();
+  if (used) {
+    const remaining = Number(card.remainingAmount) || 0;
+    if (remaining <= 0) return;
+    card.remainingBeforeUsed = remaining;
+    card.remainingAmount = 0;
+  } else {
+    const prev = Number(card.remainingBeforeUsed) || 0;
+    if (prev <= 0) return;
+    card.remainingAmount = prev;
+    delete card.remainingBeforeUsed;
+  }
+  card.updatedAt = now;
+  data.meta.lastUpdated = now;
+  saveData(data);
+  init();
+  showToast({ tone: 'info', message: t(used ? 'vouchers.markedUsed' : 'vouchers.unmarkedUsed') });
 }
 
 async function _openAttachment(cardId) {
